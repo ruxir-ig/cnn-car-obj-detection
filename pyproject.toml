@@ -1,0 +1,16 @@
+[project]
+name = "cnn-car-obj-detection"
+version = "0.1.0"
+description = "Car object detection with TensorFlow/Keras ResNet50 and optimizer comparisons."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "matplotlib>=3.8",
+    "numpy>=1.26",
+    "Pillow>=10.0",
+    "tensorflow>=2.18,<2.22",
+]
+
+[tool.uv]
+package = false
+

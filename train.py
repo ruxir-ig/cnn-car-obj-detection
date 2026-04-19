@@ -188,8 +188,9 @@ def _import_tensorflow():
         import tensorflow as tf
     except ModuleNotFoundError as exc:
         raise SystemExit(
-            "TensorFlow is not installed in this environment. Create a supported Python "
-            "virtual environment and run `pip install -r requirements.txt` first."
+            "TensorFlow is not installed in this environment. Sync the project with `uv sync` "
+            "or install the dependencies from `requirements.txt` in a supported Python "
+            "environment first."
         ) from exc
     return tf
 

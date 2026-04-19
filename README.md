@@ -34,6 +34,8 @@ If an image has multiple car boxes, the training pipeline keeps the **largest** 
 
 ```text
 .
+├── .python-version
+├── pyproject.toml
 ├── src/car_detection/
 │   ├── data.py
 │   ├── model.py
@@ -45,16 +47,119 @@ If an image has multiple car boxes, the training pipeline keeps the **largest** 
 
 ## Environment
 
-This workspace currently uses Python `3.14.4`, but TensorFlow is not installed here. Use a dedicated virtual environment with a TensorFlow-supported Python version before training.
+This repo is `uv` compatible and expects Python `3.12`. The workspace itself is currently on Python `3.14.4`, which is not the environment you should use for training.
 
 Recommended:
 
 ```bash
-python3.11 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+uv sync
 ```
+
+If you do not already have Python `3.12` available locally, `uv` can install it:
+
+```bash
+uv python install 3.12
+uv sync
+```
+
+You can then run commands either through `uv run ...` or by activating `.venv`.
+
+## Step-by-Step Run
+
+1. Clone the repository and enter it.
+
+```bash
+git clone git@github.com:ruxir-ig/cnn-car-obj-detection.git
+cd cnn-car-obj-detection
+```
+
+2. Install Python `3.12` and sync the environment with `uv`.
+
+```bash
+uv python install 3.12
+uv sync
+```
+
+3. Install the Kaggle CLI if you do not already have it.
+
+```bash
+uv tool install kaggle
+```
+
+4. Create a Kaggle API token.
+
+- Open `https://www.kaggle.com/settings`
+- In the `API` section, click `Create New Token`
+- This downloads a file named `kaggle.json`
+
+5. Configure the Kaggle token locally.
+
+```bash
+mkdir -p ~/.kaggle
+mv ~/Downloads/kaggle.json ~/.kaggle/kaggle.json
+chmod 600 ~/.kaggle/kaggle.json
+```
+
+6. Download the dataset into this repo.
+
+```bash
+mkdir -p data/raw
+kaggle datasets download -d sshikamaru/car-object-detection -p data/raw
+unzip data/raw/car-object-detection.zip -d data/raw
+```
+
+7. Verify that images and annotations are present.
+
+```bash
+find data/raw -maxdepth 3 | sed -n '1,40p'
+```
+
+8. Start training.
+
+```bash
+uv run train.py \
+  --dataset-root data/raw \
+  --epochs 20 \
+  --batch-size 32 \
+  --image-size 224 \
+  --optimizers adam rmsprop sgd
+```
+
+9. Check the generated artifacts.
+
+- `artifacts/models/`
+- `artifacts/histories/`
+- `artifacts/plots/`
+- `artifacts/reports/optimizer_comparison.csv`
+- `artifacts/reports/best_optimizer.json`
+- `artifacts/visualizations/`
+
+## `uv` workflow
+
+Install dependencies:
+
+```bash
+uv sync
+```
+
+Run training:
+
+```bash
+uv run train.py \
+  --dataset-root data/raw \
+  --epochs 20 \
+  --batch-size 32 \
+  --image-size 224 \
+  --optimizers adam rmsprop sgd
+```
+
+Open a shell inside the managed environment:
+
+```bash
+source .venv/bin/activate
+```
+
+If you still want a plain `pip` workflow, `requirements.txt` is kept for compatibility, but `pyproject.toml` is now the primary dependency source for this project.
 
 ## Dataset setup
 
@@ -76,13 +181,39 @@ If the dataset instead contains `*.xml`, `*.txt`, or `*.json` annotations, place
 ## Train and compare optimizers
 
 ```bash
-python train.py \
+uv run train.py \
   --dataset-root data/raw \
   --epochs 20 \
   --batch-size 32 \
   --image-size 224 \
   --optimizers adam rmsprop sgd
 ```
+
+## Example Run Result
+
+From the recorded run in this repository, the script selected `RMSprop` as the best optimizer under its current ranking logic.
+
+Reported test metrics from that run:
+
+- test classification accuracy: `0.7222` or about `72.22%`
+- test bounding-box IoU: `0.0000`
+- test detection accuracy at IoU `>= 0.50`: `0.0000`
+- test loss: `1.0538`
+
+Last logged training and validation metrics for the selected `RMSprop` run:
+
+- training classification accuracy: `1.0000`
+- validation classification accuracy: `1.0000`
+- training bounding-box IoU: `0.0418`
+- validation bounding-box IoU: `0.0033`
+
+Interpretation:
+
+- The classification head learned to separate samples well on this split.
+- The localization head did not learn useful bounding boxes yet.
+- So the current project achieved moderate classification accuracy, but poor object-detection accuracy on the reported test split.
+
+This is important because for an object detection project, `IoU` and detection accuracy matter more than classification accuracy alone.
 
 ## Outputs
 
@@ -114,3 +245,5 @@ For this mini-project, the most useful comparison signals are usually:
 - The model uses ImageNet initialization by default.
 - If TensorFlow cannot download pretrained weights in your environment, update `build_detector(..., weights=None)` in `src/car_detection/model.py`.
 - For small datasets, early stopping is enabled to reduce overfitting.
+- CPU-only TensorFlow startup logs are normal if CUDA is not installed. The messages about missing GPU libraries do not stop CPU training.
+- On the first run, Keras may download pretrained `ResNet50` weights automatically before training starts.
